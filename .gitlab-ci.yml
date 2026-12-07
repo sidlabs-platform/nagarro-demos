@@ -1,0 +1,32 @@
+stages: [test, review]
+
+# Dedicated Linux/macOS shell runner with Python 3.11+, .NET 8 and Copilot CLI.
+# Do not expose these credentials to untrusted branches or fork pipelines.
+default:
+  tags: [copilot-demo]
+
+characterization:
+  stage: test
+  script:
+    - dotnet test tests/Delivery.Tests/Delivery.Tests.csproj --nologo --logger "trx;LogFileName=refunds.trx"
+  artifacts:
+    when: always
+    paths: [tests/Delivery.Tests/TestResults/]
+
+mr-risk-review:
+  stage: review
+  needs: []  # A failed characterization job must not prevent risk review.
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $ENABLE_COPILOT_REVIEW == "true"'
+      when: manual
+  script:
+    - test -n "$COPILOT_MODEL" && test -n "$GITLAB_TOKEN" && test -n "$COPILOT_GITHUB_TOKEN"
+    - mkdir -p reports
+    - git diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" HEAD -- src tests specs > reports/diff.patch
+    - python3 scripts/ci_review.py --diff reports/diff.patch --mode live --post
+  timeout: 10m
+  artifacts:
+    when: always
+    paths: [reports/]

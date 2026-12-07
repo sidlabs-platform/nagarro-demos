@@ -1,0 +1,12 @@
+{
+  "id": "STORY-142",
+  "title": "Partial refunds with an audit trail",
+  "description": "Allow support to refund a paid order in parts. Track actor, reason and exact amount for each successful refund.",
+  "acceptance": [
+    "Preserve full-refund behavior",
+    "Cap cumulative refunds at paid balance",
+    "Reject invalid amounts and null orders before mutation",
+    "Record an audit entry for each successful refund",
+    "Use non-nullable C# decimal amounts; reject fractional cents but accept trailing zeros such as 1.000m"
+  ]
+}

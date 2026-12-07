@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/node_modules/
+sdk/dist/
+.demo-workspaces/
+reports/
+TestResults/
+.env
+*.user
+__pycache__/

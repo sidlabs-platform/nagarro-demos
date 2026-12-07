@@ -1,0 +1,5 @@
+// Historical example for repository-grounding discussion, not compiled.
+public bool CanRefund(Order order, decimal amount)
+{
+    return amount == order.Paid && order.Refunded == 0;
+}

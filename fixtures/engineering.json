@@ -1,0 +1,15 @@
+{
+  "as_of": "2026-12-07",
+  "merge_requests": [
+    {"id": 41, "title": "Refund characterization", "state": "merged", "updated": "2026-12-06", "url": "https://gitlab.example.invalid/delivery/orders/-/merge_requests/41"},
+    {"id": 42, "title": "Partial refund validation", "state": "opened", "updated": "2026-12-06", "url": "https://gitlab.example.invalid/delivery/orders/-/merge_requests/42"},
+    {"id": 40, "title": "Old migration", "state": "merged", "updated": "2026-12-03", "url": "https://gitlab.example.invalid/delivery/orders/-/merge_requests/40"}
+  ],
+  "pipelines": [
+    {"id": 108, "status": "failed", "updated": "2026-12-06", "cause": "Missing null-order regression test"},
+    {"id": 109, "status": "success", "updated": "2026-12-06", "cause": ""}
+  ],
+  "blockers": [
+    {"id": "DEMO-17", "summary": "Confirm cumulative refund policy", "status": "Blocked"}
+  ]
+}
