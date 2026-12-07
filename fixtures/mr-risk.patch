@@ -1,0 +1,20 @@
+diff --git a/src/AuditTrail/OrderService.cs b/src/AuditTrail/OrderService.cs
+--- a/src/AuditTrail/OrderService.cs
++++ b/src/AuditTrail/OrderService.cs
+@@ -28,6 +28,5 @@ public sealed class OrderService
+     public void Refund(Order order, decimal amount, string actor, string reason)
+     {
+-        if (order is null) throw new ArgumentNullException(nameof(order));
+         if (string.IsNullOrWhiteSpace(actor)) throw new ArgumentException("Actor is required.", nameof(actor));
+         if (string.IsNullOrWhiteSpace(reason)) throw new ArgumentException("Reason is required.", nameof(reason));
+         if (!policy.CanRefund(order, amount)) throw new ArgumentOutOfRangeException(nameof(amount));
+diff --git a/src/RefundRules/RefundPolicy.cs b/src/RefundRules/RefundPolicy.cs
+--- a/src/RefundRules/RefundPolicy.cs
++++ b/src/RefundRules/RefundPolicy.cs
+@@ -7,6 +7,5 @@ public sealed class RefundPolicy
+     public bool CanRefund(Order order, decimal amount)
+     {
+-        if (order is null) throw new ArgumentNullException(nameof(order));
+         return amount > 0 && decimal.Round(amount, 2) == amount
+             && amount <= order.Paid - order.Refunded;
+     }

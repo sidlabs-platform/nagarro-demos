@@ -1,0 +1,19 @@
+{
+  "name": "nagarro-delivery-copilot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test dist/*.test.js",
+    "demo": "npm run build && node dist/app.js",
+    "live": "npm run build && node dist/app.js --live"
+  },
+  "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.5-preview.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "typescript": "5.8.3"
+  }
+}
