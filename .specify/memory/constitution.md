@@ -8,6 +8,9 @@
 4. Refunds must be positive, within the remaining paid balance, and auditable.
    Reject null orders, empty audit identifiers, and fractional-cent amounts.
 5. Use synthetic data only. Never read secrets, push, or merge in an agent run.
-6. One migration task per fresh context. Maximum three attempts per task,
-   five minutes per attempt. A deterministic gate owns task completion and commits.
+6. Assess and plan before migration; one approved project per fresh implementation
+   context, followed by independent read-only review. Maximum three attempts per
+   task, five minutes per stage call. M1 may remediate only the staged audit codec;
+   all other source and tests are immutable. A deterministic gate owns task
+   completion and commits.
 7. Review spec/plan/tasks before implementation. A human reviews the final diff.
