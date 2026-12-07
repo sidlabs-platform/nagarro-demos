@@ -1,0 +1,52 @@
+using System;
+using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+
+namespace Delivery;
+
+public sealed class RefundAuditCodec
+{
+    public string Serialize(RefundAudit audit)
+    {
+        if (audit is null) throw new ArgumentNullException(nameof(audit));
+        var payload = new Payload
+        {
+            OrderId = audit.OrderId, Actor = audit.Actor, Reason = audit.Reason, Amount = audit.Amount
+        };
+        using var stream = new MemoryStream();
+        new DataContractJsonSerializer(typeof(Payload)).WriteObject(stream, payload);
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    public RefundAudit Deserialize(string json)
+    {
+        if (json is null) throw new ArgumentNullException(nameof(json));
+        try
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+            var payload = (Payload?)new DataContractJsonSerializer(typeof(Payload)).ReadObject(stream);
+            if (payload is null || payload.OrderId is null || payload.Actor is null || payload.Reason is null)
+                throw new FormatException("Invalid audit payload.");
+            return new RefundAudit(payload.OrderId, payload.Actor, payload.Reason, payload.Amount);
+        }
+        catch (SerializationException exception)
+        {
+            throw new FormatException("Invalid audit payload.", exception);
+        }
+    }
+
+    [DataContract]
+    private sealed class Payload
+    {
+        [DataMember(IsRequired = true)]
+        public string OrderId { get; set; } = "";
+        [DataMember(IsRequired = true)]
+        public string Actor { get; set; } = "";
+        [DataMember(IsRequired = true)]
+        public string Reason { get; set; } = "";
+        [DataMember(IsRequired = true)]
+        public decimal Amount { get; set; }
+    }
+}

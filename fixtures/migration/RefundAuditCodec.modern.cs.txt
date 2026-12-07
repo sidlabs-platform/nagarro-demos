@@ -1,0 +1,43 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+
+namespace Delivery;
+
+public sealed class RefundAuditCodec
+{
+    public string Serialize(RefundAudit audit)
+    {
+        if (audit is null) throw new ArgumentNullException(nameof(audit));
+        return JsonSerializer.Serialize(audit);
+    }
+
+    public RefundAudit Deserialize(string json)
+    {
+        if (json is null) throw new ArgumentNullException(nameof(json));
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new FormatException("Invalid audit payload.");
+            var fields = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in root.EnumerateObject())
+            {
+                if ((property.Name is "OrderId" or "Actor" or "Reason" or "Amount") && !fields.Add(property.Name))
+                    throw new FormatException("Invalid audit payload.");
+            }
+            if (!root.TryGetProperty("OrderId", out var orderId) || orderId.ValueKind != JsonValueKind.String ||
+                !root.TryGetProperty("Actor", out var actor) || actor.ValueKind != JsonValueKind.String ||
+                !root.TryGetProperty("Reason", out var reason) || reason.ValueKind != JsonValueKind.String ||
+                !root.TryGetProperty("Amount", out var amount) || amount.ValueKind != JsonValueKind.Number ||
+                !amount.TryGetDecimal(out var value))
+                throw new FormatException("Invalid audit payload.");
+            return new RefundAudit(orderId.GetString()!, actor.GetString()!, reason.GetString()!, value);
+        }
+        catch (JsonException exception)
+        {
+            throw new FormatException("Invalid audit payload.", exception);
+        }
+    }
+}

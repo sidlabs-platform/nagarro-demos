@@ -5,7 +5,8 @@ notes. **Start with [the ordered presenter runbook](docs/runbook.md).**
 
 1. Spec-driven brownfield feature with official, pinned Spec Kit commands.
 2. Delivery review skill, read-only subagent and a policy hook.
-3. Bounded three-project .NET migration with characterization gates.
+3. Assessed .NET migration: specialist handoffs, real serializer remediation,
+   independent review and script-owned characterization checkpoints.
 4. Read-only Copilot review in GitLab CI; script-owned MR note posting.
 5. Morning brief and spec-drift automations using local GitLab/Jira fixtures.
 6. Delivery copilot app using the real Microsoft Copilot SDK.

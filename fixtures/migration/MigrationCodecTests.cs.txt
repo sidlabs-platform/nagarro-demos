@@ -1,0 +1,87 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using Delivery;
+using Xunit;
+
+public sealed class MigrationCodecTests
+{
+    private readonly RefundAuditCodec codec = new RefundAuditCodec();
+
+    [Fact]
+    public void PreservesWireFieldsAndEscapedIdentity()
+    {
+        var audit = new RefundAudit("order/1", "actor \"one\"", "line\nbreak", 12.30m);
+        using var document = JsonDocument.Parse(codec.Serialize(audit));
+        var root = document.RootElement;
+        Assert.Equal(new[] { "Actor", "Amount", "OrderId", "Reason" },
+            root.EnumerateObject().Select(p => p.Name).OrderBy(name => name).ToArray());
+        Assert.Equal(audit.OrderId, root.GetProperty("OrderId").GetString());
+        Assert.Equal(audit.Actor, root.GetProperty("Actor").GetString());
+        Assert.Equal(audit.Reason, root.GetProperty("Reason").GetString());
+        Assert.Equal(audit.Amount, root.GetProperty("Amount").GetDecimal());
+        var restored = codec.Deserialize(codec.Serialize(audit));
+        Assert.Equal(audit.OrderId, restored.OrderId);
+        Assert.Equal(audit.Actor, restored.Actor);
+        Assert.Equal(audit.Reason, restored.Reason);
+        Assert.Equal(audit.Amount, restored.Amount);
+    }
+
+    [Theory]
+    [InlineData("0.01")]
+    [InlineData("1.000")]
+    [InlineData("12345678901234567890.12")]
+    [InlineData("0.001")]
+    public void PreservesDecimalValuesWithoutFloatingPointOrRounding(string value)
+    {
+        var amount = decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+        var audit = new RefundAudit("order", "actor", "reason", amount);
+        Assert.Equal(amount, codec.Deserialize(codec.Serialize(audit)).Amount);
+    }
+
+    [Fact]
+    public void ReadsHistoricalPayloadAndIgnoresUnknownFields()
+    {
+        var audit = codec.Deserialize(
+            "{\"OrderId\":\"old\",\"Actor\":\"demo\",\"Reason\":\"refund\",\"Amount\":10.25,\"Version\":1}");
+        Assert.Equal("old", audit.OrderId);
+        Assert.Equal("demo", audit.Actor);
+        Assert.Equal("refund", audit.Reason);
+        Assert.Equal(10.25m, audit.Amount);
+    }
+
+    [Fact]
+    public void RejectsNullArgumentsWithTheirParameterNames()
+    {
+        Assert.Equal("audit", Assert.Throws<ArgumentNullException>(() => codec.Serialize(null!)).ParamName);
+        Assert.Equal("json", Assert.Throws<ArgumentNullException>(() => codec.Deserialize(null!)).ParamName);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{broken")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{\"OrderId\":\"o\",\"Actor\":\"a\",\"Reason\":\"r\",\"Amount\":\"bad\"}")]
+    [InlineData("{\"OrderId\":\"o\",\"Actor\":\"a\",\"Reason\":\"r\",\"Amount\":1e100}")]
+    [InlineData("{\"OrderId\":\"o\",\"Actor\":\"a\",\"Reason\":\"r\",\"Amount\":1,\"Amount\":2}")]
+    [InlineData("{\"OrderId\":\"o\",\"Actor\":\"a\",\"Actor\":\"b\",\"Reason\":\"r\",\"Amount\":1}")]
+    public void RejectsInvalidOrIncompletePayloads(string json)
+    {
+        Assert.Throws<FormatException>(() => codec.Deserialize(json));
+    }
+
+    [Fact]
+    public void PreservesCodecPublicSurface()
+    {
+        var type = typeof(RefundAuditCodec);
+        Assert.True(type.IsSealed);
+        Assert.Single(type.GetConstructors());
+        Assert.Empty(type.GetConstructors()[0].GetParameters());
+        var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        Assert.Equal(2, methods.Length);
+        Assert.Equal(typeof(string), type.GetMethod("Serialize", new[] { typeof(RefundAudit) })!.ReturnType);
+        Assert.Equal(typeof(RefundAudit), type.GetMethod("Deserialize", new[] { typeof(string) })!.ReturnType);
+    }
+}

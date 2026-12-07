@@ -197,10 +197,11 @@ timeouts may fail open, and an agent with broader permissions could bypass
 controls. Use managed policy and OS isolation for production, not this script
 as a complete security boundary.
 
-## Demo 3 - bounded migration factory
+## Demo 3 - assessed migration factory
 
 **Show:** `docs/migration-assessment.md`, `specs/migration.md`,
-`IMPLEMENTATION_PLAN.md`, `scripts/ralph.sh`, and `scripts/demo.py`.
+`IMPLEMENTATION_PLAN.md`, the four migration agents under `.github/agents/`,
+`fixtures/migration/`, `scripts/ralph.sh`, and `scripts/demo.py`.
 
 Baseline is **netstandard2.0 -> net8.0**, not a claimed native .NET Framework
 build. It is .NET Framework-compatible library code that can be rehearsed on
@@ -212,20 +213,49 @@ Migration order: **AuditTrail -> RefundRules -> OrderDomain**.
 A net8.0 consumer can still reference netstandard2.0, so this order preserves
 every intermediate build without adding multi-targeting.
 
+The exercise stages a legacy audit JSON codec and 16 additional characterization
+cases before the baseline gate. M1 does real source remediation:
+DataContractJsonSerializer -> System.Text.Json, preserving public surface,
+historical wire fields, escaping, decimal precision and error behavior. M2/M3
+then migrate the remaining targets without unnecessary source changes.
+Other demos still use the original 15-case refund fixture.
+
+Live handoffs, each in a fresh context:
+
+```text
+baseline build/tests
+  -> migration-assessor -> reports/assessment.json
+  -> migration-planner  -> reports/plan.json
+  -> migrator (one task) -> allowed-diff + build/tests
+  -> migration-reviewer -> approve or bounded retry
+  -> script-owned local checkpoint
+```
+
+Assessment/planning cannot expand the approved task boundaries. Reports with
+invalid JSON/contracts or blocked decisions stop before implementation.
+The reviewer inspects the actual patch, not just the implementation report.
+Only the runner writes reports, ticks tasks and creates local commits.
+
 ```bash
-# One real fresh-agent iteration for the live demo:
+# One live assessed checkpoint, including serializer migration and review:
 bash scripts/ralph.sh --workspace "$MIGRATION" --mode live \
   --model "$COPILOT_MODEL" --max-tasks 1 --attempts 3 --timeout 300
 git -C "$MIGRATION" --no-pager log --oneline -2
 git -C "$MIGRATION" --no-pager show --stat HEAD
 cat "$MIGRATION/reports/M1-1.log"
+cat "$MIGRATION/reports/assessment.json"
+cat "$MIGRATION/reports/plan.json"
+cat "$MIGRATION/reports/M1-1-review.json"
 ```
 
-**Success:** M1 changes only AuditTrail's target, 15 tests pass before/after,
-the runner ticks M1 and creates a local checkpoint with a coauthor trailer.
-No agent gets shell/commit permissions. It receives only the assigned absolute
-project write path. The exact-byte diff gate rejects source, test, dependency,
-plan or unrelated changes; tests alone are not sufficient.
+**Success:** M1 changes AuditTrail's target and staged codec, all 31 cases pass
+before/after, and independent review approves. The runner then ticks M1 and
+creates a local checkpoint with a coauthor trailer. No agent gets shell/commit
+permissions. Read-only stages have writes denied; migrator receives only the
+assigned absolute write paths. Exact-byte checks reject protected source,
+test, dependency, plan or unrelated changes. M1's permitted codec changes also
+require serializer replacement and API/behavior characterization; M2/M3 permit
+only exact framework changes. Tests alone are not sufficient.
 
 Full deterministic fallback with an intentional failed-then-fixed attempt:
 
@@ -238,12 +268,15 @@ cat "$REPLAY/reports/M1-1-failure.txt"
 ```
 
 The invalid first target is rejected and restored; the next attempt succeeds.
-Three task commits plus the baseline exist. All projects end at net8.0.
-Rehearsal mode invokes a deterministic worker, **not an AI or a recording**.
+Three task commits plus the baseline exist. All projects end at net8.0, with
+the modern codec. Inspect the labeled JSON handoffs in reports/.
+Rehearsal mode copies the supplied modern source and emits deterministic reports:
+**not AI assessment, independent review, or a recording**.
 
-Default limits: one task/run; three attempts/task; 300 seconds/agent call.
+Default limits: one task/run; three attempts/task; 300 seconds/stage call.
 Build/test gates each have their own 180-second timeout. The all-three maximum
-is nine model calls, plus gate time. Exhaustion leaves the task unchecked and
+is two assessment/planning calls plus eighteen implementation/review calls,
+plus gate time. A normal full run uses eight calls. Exhaustion leaves the task unchecked and
 returns a nonzero exit. Timeout kills the owned process group; logs remain.
 Usage JSON and per-attempt logs are under the exercise's `reports/`.
 Inspect credits, don't translate model calls into a guaranteed price.
@@ -254,7 +287,7 @@ shell and writes denied; the presenter exports the patch, not the agent:
 ```bash
 git -C "$REPLAY" diff HEAD~3 HEAD -- src > "$REPLAY/reports/migration.patch"
 copilot -C "$REPLAY" --agent reviewer --model "$COPILOT_MODEL" \
-  -p "Use nagarro-review on reports/migration.patch. Verify only target frameworks changed; report API or behavioral risk. Do not edit or run shell." \
+  -p "Use nagarro-review on reports/migration.patch and specs/migration.md. Verify M1's serializer/API/wire/decimal contract and M2/M3's exact target changes; report compatibility risk. Do not edit or run shell." \
   --trust-folder --no-ask-user --silent --no-auto-update \
   --disable-builtin-mcps --deny-tool=shell --deny-tool=write
 ```
